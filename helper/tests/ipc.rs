@@ -28,7 +28,11 @@ fn handshake_then_set_activity() {
     let a = activity(fake.wait_for(T, is_activity).expect("no activity"));
     assert_eq!(a["details"], "Working");
     assert_eq!(a["state"], "Claude Code");
-    assert_eq!(a["assets"]["large_image"], "mascot_pixel");
+    // The default crowned key gets the animated robot for this status.
+    assert_eq!(
+        a["assets"]["large_image"],
+        "https://raw.githubusercontent.com/halilekc6/crowned/main/assets/presence/tools.gif"
+    );
 }
 
 #[test]

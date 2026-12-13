@@ -19,6 +19,10 @@ pub struct Entry {
     pub since: u64,
     /// Raw model from the file; validated in `aggregate`.
     pub model: Option<String>,
+    /// Opt-in session counters, already validated.
+    pub stats: Option<presence::Stats>,
+    /// Session start (plausible), for the duration in the hover text.
+    pub started_at: Option<u64>,
     pub age_ms: u64,
 }
 
@@ -28,6 +32,10 @@ pub struct Merged {
     pub details: &'static str,
     pub since: u64,
     pub model: Option<String>,
+    pub stats: Option<presence::Stats>,
+    pub started_at: Option<u64>,
+    /// Number of live sessions.
+    pub sessions: usize,
 }
 
 /// Priority with multiple sessions: any work category (incl. legacy Working) > Thinking
@@ -48,6 +56,7 @@ fn rank(details: &str) -> u8 {
 /// Its details, since and model are used. None without a live session.
 /// Stale files and strings outside the whitelist do not count.
 pub fn aggregate(entries: &[Entry]) -> Option<Merged> {
+    let live = entries.iter().filter(|e| e.age_ms <= ALIVE_MS && presence::allowed(&e.details).is_some()).count();
     entries
         .iter()
         .filter(|e| e.age_ms <= ALIVE_MS)
@@ -57,7 +66,17 @@ pub fn aggregate(entries: &[Entry]) -> Option<Merged> {
             details,
             since: e.since,
             model: e.model.as_deref().and_then(presence::valid_model),
+            stats: e.stats,
+            started_at: e.started_at,
+            sessions: live,
         })
+}
+
+/// `"stats":{"prompts":n,"tools":n,"agents":n}`: only plain integers up to MAX_COUNT; anything else drops the stats.
+fn read_stats(v: &Value) -> Option<presence::Stats> {
+    let o = v.get("stats")?.as_object()?;
+    let n = |k: &str| o.get(k)?.as_u64().filter(|n| *n <= presence::MAX_COUNT as u64).map(|n| n as u32);
+    Some(presence::Stats { prompts: n("prompts")?, tools: n("tools")?, agents: n("agents")? })
 }
 
 /// Reads all `session-*.json` from the data directory. Broken or unreadable files are skipped.
@@ -84,7 +103,14 @@ pub fn read_dir(dir: &Path, now: SystemTime) -> Vec<Entry> {
             .and_then(|m| now.duration_since(m).ok())
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
-        out.push(Entry { details: details.to_string(), since, model: v["model"].as_str().map(str::to_string), age_ms });
+        out.push(Entry {
+            details: details.to_string(),
+            since,
+            model: v["model"].as_str().map(str::to_string),
+            stats: read_stats(&v),
+            started_at: v["startedAt"].as_u64().filter(|t| plausible(*t)),
+            age_ms,
+        });
     }
     out
 }
@@ -94,11 +120,11 @@ mod tests {
     use super::*;
 
     fn e(details: &str, since: u64, age_ms: u64) -> Entry {
-        Entry { details: details.into(), since, model: None, age_ms }
+        Entry { details: details.into(), since, model: None, stats: None, started_at: None, age_ms }
     }
 
     fn em(details: &str, since: u64, model: &str) -> Entry {
-        Entry { details: details.into(), since, model: Some(model.into()), age_ms: 0 }
+        Entry { details: details.into(), since, model: Some(model.into()), stats: None, started_at: None, age_ms: 0 }
     }
 
     fn pair(m: Option<Merged>) -> Option<(&'static str, u64)> {
@@ -190,6 +216,25 @@ mod tests {
         let sinces: Vec<u64> = got.iter().map(|g| g.since).collect();
         assert_eq!(sinces, [5, 6, 8, now_ms - 1000]);
         assert_eq!(got[3].model.as_deref(), Some("Opus 5.5"));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn read_dir_reads_only_valid_stats() {
+        let dir = std::env::temp_dir().join(format!("crw-sess3-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let w = |n: &str, body: &str| fs::write(dir.join(format!("session-{n}.json")), body).unwrap();
+        w("a", r#"{"details":"Thinking","startedAt":1,"stats":{"prompts":3,"tools":9,"agents":1}}"#);
+        w("b", r#"{"details":"Thinking","startedAt":2,"stats":{"prompts":"3","tools":9,"agents":1}}"#);
+        w("c", r#"{"details":"Thinking","startedAt":3,"stats":{"prompts":3,"tools":100000,"agents":1}}"#);
+        w("d", r#"{"details":"Thinking","startedAt":4,"stats":{"prompts":-1,"tools":9,"agents":1}}"#);
+        w("e", r#"{"details":"Thinking","startedAt":5}"#);
+        let mut got = read_dir(&dir, SystemTime::now());
+        got.sort_by_key(|g| g.since);
+        let stats: Vec<_> = got.iter().map(|g| g.stats).collect();
+        assert_eq!(stats[0], Some(presence::Stats { prompts: 3, tools: 9, agents: 1 }));
+        assert!(stats[1..].iter().all(|s| s.is_none()));
         fs::remove_dir_all(&dir).ok();
     }
 }

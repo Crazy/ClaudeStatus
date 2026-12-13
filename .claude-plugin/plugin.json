@@ -28,6 +28,12 @@
       "title": "Large image asset key",
       "description": "Name of the image in the Developer Portal of the app you use",
       "default": "mascot_pixel"
+    },
+    "show_session_stats": {
+      "type": "boolean",
+      "title": "Show session stats",
+      "description": "Show counts for this session on Discord (prompts, tools, agents) and the session length on hover. Numbers only. On by default.",
+      "default": true
     }
   }
 }

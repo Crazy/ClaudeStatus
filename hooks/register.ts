@@ -13,7 +13,9 @@ import { type Details, modelLabel, toolDetails } from './activity'
 
 const HEARTBEAT_MS = 15_000
 
-type Status = { details: Details; startedAt: number; since: number; model?: string }
+// Opt-in session counters: plain numbers only.
+type Stats = { prompts: number; tools: number; agents: number }
+type Status = { details: Details; startedAt: number; since: number; model?: string; stats?: Stats }
 
 // Writes the status; a failure here must never block Claude Code.
 async function setStatus($: EngineInterface, path: string | undefined, status: Status) {
@@ -85,15 +87,32 @@ type State = {
   startedAt: number
   since: number // start of the current phase: the turn, or the wait for the user
   model?: string
+  showStats: boolean
+  stats: Stats
   current: Details
   ended: boolean
   beat?: { cancel: () => void }
   started?: Promise<void>
 }
-const S: State = { clientId: '', imageKey: '', startedAt: 0, since: 0, current: 'Session started', ended: false }
+const S: State = {
+  clientId: '',
+  imageKey: '',
+  startedAt: 0,
+  since: 0,
+  showStats: false,
+  stats: { prompts: 0, tools: 0, agents: 0 },
+  current: 'Session started',
+  ended: false,
+}
 
 function status(): Status {
-  return { details: S.current, startedAt: S.startedAt, since: S.since, ...(S.model ? { model: S.model } : {}) }
+  return {
+    details: S.current,
+    startedAt: S.startedAt,
+    since: S.since,
+    ...(S.model ? { model: S.model } : {}),
+    ...(S.showStats ? { stats: { ...S.stats } } : {}),
+  }
 }
 
 function isEnded(): boolean {
@@ -118,7 +137,7 @@ async function init($: EngineInterface, initial: Details) {
     await writeControl($, dataDir, storedPause)
     if (storedPause) $.ui.toast('crowned is paused · /presence on to show your status on Discord')
     await $.command
-      .register({ name: 'presence', description: 'Pause or resume Discord presence', argumentHint: 'on|off|status' })
+      .register({ name: 'presence', description: 'Pause or resume Discord presence', argumentHint: 'on|off|status|preview' })
       .catch(() => {})
     const id = (await $.session.id()).replace(/[^A-Za-z0-9_-]/g, '')
     S.statusPath = `${dataDir}/session-${id}.json`
@@ -142,6 +161,33 @@ async function init($: EngineInterface, initial: Details) {
   }
 }
 
+// Mirrors what the helper sends for this session, so anyone can check it without trusting the code.
+const IMAGE: Record<string, string> = {
+  'Session started': 'started', Thinking: 'thinking', 'Waiting for you': 'waiting', 'Writing code': 'writing',
+  'Reading code': 'reading', 'Running commands': 'running', 'Browsing the web': 'web', 'Running agents': 'agents',
+  Planning: 'planning', 'Using a skill': 'skill',
+}
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
+function preview(now: number): string {
+  const st = status()
+  const counts = st.stats
+    ? [plural(st.stats.prompts, 'prompt'), plural(st.stats.tools, 'tool'), ...(st.stats.agents ? [plural(st.stats.agents, 'agent')] : [])].join(' · ')
+    : undefined
+  const state = counts ? [st.model, counts].filter(Boolean).join(' · ') : st.model ? `Claude Code · ${st.model}` : 'Claude Code'
+  const mins = Math.max(0, Math.floor((now - st.startedAt) / 60000))
+  const dur = mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`
+  const image = S.imageKey === 'mascot_pixel' ? `animated robot (${IMAGE[st.details] ?? 'tools'}.gif)` : S.imageKey || 'none'
+  return [
+    'What Discord gets from this session right now:',
+    `  details: ${st.details}`,
+    `  state:   ${state}`,
+    `  image:   ${image}`,
+    `  hover:   Made by Halil${st.stats ? ` · ${dur} session` : ''}`,
+    '  button:  Get crowned',
+    'Nothing else is sent.',
+  ].join('\n')
+}
+
 // Starts once per module life; concurrent callers share the same promise.
 function ensureStarted($: EngineInterface, initial: Details): Promise<void> {
   if (S.ended) return Promise.resolve() // session.end was seen: never restart
@@ -152,12 +198,15 @@ function ensureStarted($: EngineInterface, initial: Details): Promise<void> {
 export const register: Register = (on, options) => {
   S.clientId = String(options.discord_client_id ?? '')
   S.imageKey = String(options.large_image_key ?? '')
+  // On by default; numbers only. Off when the user sets it to false.
+  S.showStats = !(options.show_session_stats === false || options.show_session_stats === 'false')
 
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     if (S.ended) {
       S.ended = false // a new session in the same module after session.end: start over
       S.started = undefined
+      S.stats = { prompts: 0, tools: 0, agents: 0 }
     }
     await ensureStarted($, 'Session started')
     return result
@@ -168,7 +217,9 @@ export const register: Register = (on, options) => {
     const arg = e.args.trim().toLowerCase()
     if (arg === 'on' || arg === 'off') {
       await savePause($, S.dataDir, arg === 'off')
-    } else if (arg !== 'status' && arg !== '') return { text: 'Usage: /presence on | off | status' }
+    } else if (arg === 'preview') {
+      return { text: preview(await $.clock.now()) }
+    } else if (arg !== 'status' && arg !== '') return { text: 'Usage: /presence on | off | status | preview' }
     const live = S.dataDir ? await countLive($, S.dataDir) : 0
     const state = S.dataDir && (await readControl($, S.dataDir)) === true ? 'paused' : 'live'
     return { text: `Discord presence is ${state} (${live} active session${live === 1 ? '' : 's'})` }
@@ -179,6 +230,7 @@ export const register: Register = (on, options) => {
     // Subagent turns (agentId) must not touch the timer or the status.
     if (e.agentId === undefined) {
       S.current = 'Thinking'
+      S.stats.prompts++
       S.since = await $.clock.now()
       S.model = await readModel($)
       await setStatus($, S.statusPath, status())
@@ -190,6 +242,8 @@ export const register: Register = (on, options) => {
     const details = toolDetails(e.tool) // only the tool's name is read, never its arguments
     await ensureStarted($, details)
     S.current = details // `since` stays: the timer counts the whole turn
+    S.stats.tools++
+    if (e.tool === 'Agent') S.stats.agents++ // a new subagent; only the name is compared
     await setStatus($, S.statusPath, status())
     return next(e)
   }).catch(($, e, next) => next(e))

@@ -66,7 +66,7 @@ fn main() {
         }
 
         let merged = sessions::aggregate(&sessions::read_dir(data_dir, SystemTime::now()));
-        let Some(sessions::Merged { details, since: start_ms, model }) = merged else {
+        let Some(sessions::Merged { details, since: start_ms, model, stats, started_at, sessions: live }) = merged else {
             if idle_since.elapsed() >= idle_after {
                 return; // `conn` is dropped: the socket closes, Discord clears the status
             }
@@ -94,9 +94,14 @@ fn main() {
             }
         }
 
-        let key = format!("{details}|{start_ms}|{}", model.as_deref().unwrap_or(""));
+        let now_ms = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+        let extras = presence::Extras {
+            sessions: live,
+            session_minutes: started_at.map(|t| now_ms.saturating_sub(t) / 60_000),
+        };
+        let key = format!("{details}|{start_ms}|{}|{stats:?}|{extras:?}", model.as_deref().unwrap_or(""));
         if key != last_sent {
-            let Some(activity) = presence::build_activity(details, start_ms, model.as_deref(), image_key) else {
+            let Some(activity) = presence::build_activity_with(details, start_ms, model.as_deref(), image_key, stats.as_ref(), extras) else {
                 last_sent = key;
                 continue;
             };

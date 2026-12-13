@@ -9,14 +9,15 @@ Discord Rich Presence for Claude Code. Private by design.
 | Field | Value |
 |---|---|
 | `details` | exactly one of 11 texts: `Session started`, `Thinking`, `Waiting for you`, `Writing code`, `Reading code`, `Running commands`, `Browsing the web`, `Running agents`, `Planning`, `Using a skill`, `Using tools`. The work category is derived from the tool's name only, never its arguments; unknown tools (including MCP tools) show `Using tools` |
-| `state` | `Claude Code`, or `Claude Code · <model family and version>`, e.g. `Claude Code · Opus 5.5` (only for Opus, Sonnet, Haiku, Fable and Mythos) |
+| `state` | `Claude Code`, or `Claude Code · <model family and version>`, e.g. `Claude Code · Opus 5.5` (only for Opus, Sonnet, Haiku, Fable and Mythos). With session stats (on by default, can be turned off): `<model> · 12 prompts · 48 tools · 3 agents` (numbers only) |
 | elapsed timer | time spent on the current turn, or time waiting for you |
-| large image | the crowned mascot, hover text `Made by Halil` |
+| large image | an animated crowned robot for the current status (one fixed GIF per status, loaded by Discord from this repo's `assets/presence/`), hover text `Made by Halil`, plus the session length with stats on (e.g. `Made by Halil · 1h 05m session`) |
+| party | with 2 or more live sessions, Discord shows the count, e.g. `(2 of 2)` |
 | button | one: `Get crowned`, linking to this repo |
 
-Nothing else. No prompts, file names, project names, paths, tool names, commands, tokens or stats.
+Nothing else. No prompts, file names, project names, paths, tool names, commands or tokens. Session stats are three counts and a duration, never what the prompts, tools or agents were, and you can turn them off.
 
-This is enforced twice: the mod can only produce those texts and model labels (it is typed that way), and the helper re-validates `details` and the model against fixed lists, dropping anything else. The tool hook only reads the tool's name, never its arguments, and the logs contain only fixed lines.
+This is enforced twice: the mod can only produce those texts and model labels (it is typed that way), and the helper re-validates `details`, the model and the counts against fixed lists and limits, dropping anything else. The image URL is fixed in the helper and depends only on the status. The tool hook only reads the tool's name, never its arguments, and the logs contain only fixed lines.
 
 ## Install
 
@@ -28,6 +29,14 @@ This is enforced twice: the mod can only produce those texts and model labels (i
 No Node, no Rust, no `settings.json` editing. The helper ships prebuilt for macOS (arm64, x64), Windows (x64) and Linux (x64, musl). The Discord desktop app must be running.
 
 crowned works in the terminal and in the Code tab of the Claude desktop app.
+
+## Check it yourself
+
+`/presence preview` prints exactly what Discord gets from your session right now: the status text, the second line, the image and the hover text. `/presence off` hides your status (it stays off across sessions, handy for streaming), `/presence on` brings it back.
+
+## Session stats
+
+By default your card shows three counts for the current session (prompts you sent, tool calls, subagents started) and, on hover, how long the session has been running. Only the numbers go to Discord, never what the prompts, tools or agents were. Set `show_session_stats` to off in the plugin's config to hide them.
 
 ## Several sessions
 
@@ -51,7 +60,7 @@ Set `discord_client_id` and `large_image_key` in the plugin's config (the userCo
 2. Under Rich Presence, upload an art asset and note its key.
 3. Set `discord_client_id` to the application ID and `large_image_key` to the asset key.
 
-The button and `Made by Halil` hover text stay as they are. Defaults are the crowned app and `mascot_pixel`.
+The button and `Made by Halil` hover text stay as they are. Defaults are the crowned app and `mascot_pixel`; with that default key you get the animated robot per status. With your own key, your image is shown as is.
 
 ## How it works
 
