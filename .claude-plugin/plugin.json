@@ -1,6 +1,6 @@
 {
   "name": "crowned",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Discord Rich Presence for Claude Code. Private by design: Discord only ever sees fixed texts.",
   "author": {
     "name": "Halil",
