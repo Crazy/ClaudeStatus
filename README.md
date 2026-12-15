@@ -1,4 +1,4 @@
-# crowned
+# Swalla
 
 Discord Rich Presence for Claude Code. Private by design.
 
