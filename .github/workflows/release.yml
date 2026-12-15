@@ -21,10 +21,6 @@ jobs:
             os: macos-latest
             target: aarch64-apple-darwin
             exe: crowned-helper
-          - dir: darwin-x64
-            os: macos-latest
-            target: x86_64-apple-darwin
-            exe: crowned-helper
           - dir: windows-x64
             os: windows-latest
             target: x86_64-pc-windows-msvc
@@ -66,11 +62,12 @@ jobs:
           path: artifacts
       - name: Put binaries in dist/
         run: |
-          for d in darwin-arm64 darwin-x64 windows-x64 linux-x64; do
+          # Intel Mac (darwin-x64) is not rebuilt: GitHub rarely has runners for it.
+          for d in darwin-arm64 windows-x64 linux-x64; do
             mkdir -p "dist/$d"
             cp artifacts/$d/* "dist/$d/"
           done
-          chmod +x dist/darwin-arm64/crowned-helper dist/darwin-x64/crowned-helper dist/linux-x64/crowned-helper
+          chmod +x dist/darwin-arm64/crowned-helper dist/linux-x64/crowned-helper
       - name: Version in plugin.json
         run: |
           jq --arg v "${{ inputs.version }}" '.version = $v' .claude-plugin/plugin.json > plugin.tmp
