@@ -1,6 +1,6 @@
 {
   "name": "claudestatus",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Discord Rich Presence for Claude Code. Private by design: Discord only ever sees fixed texts.",
   "author": {
     "name": "Swalla",
