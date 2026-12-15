@@ -24,7 +24,7 @@ async function setStatus($: EngineInterface, path: string | undefined, status: S
     await $.fs.write(path, JSON.stringify(status))
   } catch {
     // Fixed line only: never log the error, it could contain a path.
-    $.ui.log('crowned: writing status failed', { to: 'debug' })
+    $.ui.log('ClaudeStatus: writing status failed', { to: 'debug' })
   }
 }
 
@@ -35,7 +35,7 @@ async function readModel($: EngineInterface): Promise<string | undefined> {
     const raw = await Promise.race([$.session.model(), $.clock.sleep(1_000).then(() => '')])
     return modelLabel(raw)
   } catch {
-    $.ui.log('crowned: reading the model failed', { to: 'debug' })
+    $.ui.log('ClaudeStatus: reading the model failed', { to: 'debug' })
     return undefined
   }
 }
@@ -61,9 +61,9 @@ async function superviseHelper($: EngineInterface, bin: string, argv: string[], 
       for await (const { text } of child) $.ui.log(`helper: ${text.trimEnd()}`, { to: 'debug' })
       code = (await child.result).code
     } catch {
-      $.ui.toast('crowned: could not start the helper')
+      $.ui.toast('ClaudeStatus: could not start the helper')
       // Fixed line only: never log the error, it could contain a path.
-      $.ui.log('crowned: spawning the helper failed', { to: 'debug' })
+      $.ui.log('ClaudeStatus: spawning the helper failed', { to: 'debug' })
       return
     }
     if (isEnded()) return
@@ -124,7 +124,7 @@ async function init($: EngineInterface, initial: Details) {
   try {
     const bin = await pickHelper($)
     if (!bin) {
-      $.ui.toast('crowned: no helper for this platform')
+      $.ui.toast('ClaudeStatus: no helper for this platform')
       return
     }
     if (!S.clientId) return
@@ -135,7 +135,7 @@ async function init($: EngineInterface, initial: Details) {
     // The pause state persists across sessions: read it from $.store and hand it to the helper.
     const storedPause = (await $.store.get('paused').catch(() => undefined)) === true
     await writeControl($, dataDir, storedPause)
-    if (storedPause) $.ui.toast('crowned is paused · /presence on to show your status on Discord')
+    if (storedPause) $.ui.toast('ClaudeStatus is paused · /presence on to show your status on Discord')
     await $.command
       .register({ name: 'presence', description: 'Pause or resume Discord presence', argumentHint: 'on|off|status|preview' })
       .catch(() => {})
@@ -157,7 +157,7 @@ async function init($: EngineInterface, initial: Details) {
     await setStatus($, S.statusPath, status())
   } catch {
     // Fixed line only: never log the error, it could contain a path.
-    $.ui.log('crowned: start failed', { to: 'debug' })
+    $.ui.log('ClaudeStatus: start failed', { to: 'debug' })
   }
 }
 
@@ -182,8 +182,8 @@ function preview(now: number): string {
     `  details: ${st.details}`,
     `  state:   ${state}`,
     `  image:   ${image}`,
-    `  hover:   Made by Halil${st.stats ? ` · ${dur} session` : ''}`,
-    '  button:  Get crowned',
+    `  hover:   Made by Swalla${st.stats ? ` · ${dur} session` : ''}`,
+    '  button:  Get ClaudeStatus',
     'Nothing else is sent.',
   ].join('\n')
 }

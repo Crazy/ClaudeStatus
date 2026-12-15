@@ -110,9 +110,9 @@ pub fn duration_text(minutes: u64) -> String {
 }
 
 /// Attribution: fixed in the code, never from configuration or files.
-pub const LARGE_TEXT: &str = "Made by Halil";
-pub const BUTTON_LABEL: &str = "Get crowned";
-pub const REPO_URL: &str = "https://github.com/halilekc6/crowned";
+pub const LARGE_TEXT: &str = "Made by Swalla";
+pub const BUTTON_LABEL: &str = "Get ClaudeStatus";
+pub const REPO_URL: &str = "https://github.com/Crazy/ClaudeStatus";
 
 /// Builds the activity, or None if `details` is not on the whitelist.
 /// An invalid `model` is ignored (state stays "Claude Code").
@@ -222,7 +222,7 @@ mod tests {
         assert_eq!(a["state"], "Claude Code");
         assert_eq!(a["timestamps"]["start"], 42);
         assert_eq!(a["assets"]["large_image"], "my_key");
-        assert_eq!(a["assets"]["large_text"], "Made by Halil");
+        assert_eq!(a["assets"]["large_text"], "Made by Swalla");
     }
 
     #[test]
@@ -230,15 +230,15 @@ mod tests {
         let a = build_activity("Thinking", 1, None, "k", None).unwrap();
         let buttons = a["buttons"].as_array().unwrap();
         assert_eq!(buttons.len(), 1);
-        assert_eq!(buttons[0]["label"], "Get crowned");
-        assert_eq!(buttons[0]["url"], "https://github.com/halilekc6/crowned");
+        assert_eq!(buttons[0]["label"], "Get ClaudeStatus");
+        assert_eq!(buttons[0]["url"], "https://github.com/Crazy/ClaudeStatus");
     }
 
     #[test]
     fn empty_image_key_keeps_large_text() {
         let a = build_activity("Thinking", 1, None, "", None).unwrap();
         assert!(a["assets"].get("large_image").is_none());
-        assert_eq!(a["assets"]["large_text"], "Made by Halil");
+        assert_eq!(a["assets"]["large_text"], "Made by Swalla");
     }
 
     #[test]
@@ -279,10 +279,10 @@ mod tests {
         let st = Stats { prompts: 2, tools: 5, agents: 0 };
         let a = build_activity_with("Thinking", 1, None, "k", Some(&st), Extras { sessions: 2, session_minutes: Some(65) }).unwrap();
         assert_eq!(a["party"]["size"], json!([2, 2]));
-        assert_eq!(a["assets"]["large_text"], "Made by Halil \u{b7} 1h 05m session");
+        assert_eq!(a["assets"]["large_text"], "Made by Swalla \u{b7} 1h 05m session");
         let b = build_activity_with("Thinking", 1, None, "k", None, Extras { sessions: 1, session_minutes: Some(65) }).unwrap();
         assert!(b.get("party").is_none());
-        assert_eq!(b["assets"]["large_text"], "Made by Halil");
+        assert_eq!(b["assets"]["large_text"], "Made by Swalla");
         assert_eq!(duration_text(45), "45m");
         assert_eq!(duration_text(100_000), "99h 59m");
     }

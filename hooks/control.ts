@@ -10,7 +10,7 @@ export async function writeControl($: EngineInterface, dataDir: string, paused: 
     await $.fs.write(`${dataDir}/control.json`, JSON.stringify({ paused }))
   } catch {
     // Fixed line only: never log the error, it could contain a path.
-    $.ui.log('crowned: writing control.json failed', { to: 'debug' })
+    $.ui.log('ClaudeStatus: writing control.json failed', { to: 'debug' })
   }
 }
 

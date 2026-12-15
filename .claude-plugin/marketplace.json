@@ -1,11 +1,11 @@
 {
-  "name": "crowned",
+  "name": "claudestatus",
   "owner": {
-    "name": "Halil"
+    "name": "Swalla"
   },
   "plugins": [
     {
-      "name": "crowned",
+      "name": "claudestatus",
       "source": "./",
       "description": "Discord Rich Presence for Claude Code. Private by design."
     }

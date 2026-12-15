@@ -1,13 +1,13 @@
 {
-  "name": "crowned",
+  "name": "claudestatus",
   "version": "0.3.0",
   "description": "Discord Rich Presence for Claude Code. Private by design: Discord only ever sees fixed texts.",
   "author": {
-    "name": "Halil",
-    "url": "https://github.com/halilekc6"
+    "name": "Swalla",
+    "url": "https://github.com/Crazy"
   },
-  "homepage": "https://github.com/halilekc6/crowned",
-  "repository": "https://github.com/halilekc6/crowned",
+  "homepage": "https://github.com/Crazy/ClaudeStatus",
+  "repository": "https://github.com/Crazy/ClaudeStatus",
   "license": "MIT",
   "keywords": [
     "discord",
