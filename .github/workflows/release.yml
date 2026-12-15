@@ -47,7 +47,7 @@ jobs:
         working-directory: helper
         env:
           RUSTFLAGS: >-
-            --remap-path-prefix=${{ github.workspace }}=/crowned
+            --remap-path-prefix=${{ github.workspace }}=/claudestatus
             --remap-path-prefix=${{ runner.temp }}=/tmp
         run: cargo build --release --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
